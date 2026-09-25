@@ -2,18 +2,19 @@
 // decks, factions and cards over- or under-perform.
 
 import { store } from '../store.js';
-import { summarize, totalGames, MIN_SAMPLE } from '../engine/sim.js';
+import { summarize, totalGames, newAggregate, mergeAggregate, MIN_SAMPLE } from '../engine/sim.js';
 import { validateDeck } from '../engine/decks.js';
-import { AI_LEVELS } from '../engine/ai.js';
+import { AI_LEVELS } from '../engine/players.js';
+import { randomSeed } from '../engine/rng.js';
 import { esc, toast, factionOf, pct, signedPct, download, storage } from './common.js';
 
 let root = null;
-let worker = null;
+let workers = [];
 let running = false;
 let progress = null;
-let last = null; // { summary, cfg, elapsed, done, total, stopped }
+let last = null; // { summary, cfg, stopped, baseline } (baseline: Normal's summary of the same games, when comparing)
 let sort = { key: 'relIwd', dir: -1 };
-const cfg = Object.assign({ mode: 'random', games: 1000, rrGames: 100, h2hGames: 500, ai: 'normal', decks: [], h2h: ['', ''] }, storage.get('sim', {}));
+const cfg = Object.assign({ mode: 'random', games: 1000, rrGames: 100, h2hGames: 500, ai: 'normal', compare: true, decks: [], h2h: ['', ''] }, storage.get('sim', {}));
 
 export function mount(el) {
   root = el;
@@ -68,16 +69,19 @@ function controlsHtml() {
     <div class="panel-head"><h2>Balance simulator</h2></div>
     <div class="seg">${modeSeg}</div>
     ${modeBody}
-    <div class="field"><label>Computer skill</label><div class="seg">${Object.entries(AI_LEVELS).map(([k, v]) => `<button class="${cfg.ai === k ? 'on' : ''}" data-ai="${k}">${v.label}</button>`).join('')}</div></div>
+    <div class="field"><label>Computer skill</label><div class="seg">${Object.entries(AI_LEVELS).map(([k, v]) => `<button class="${cfg.ai === k ? 'on' : ''}" data-ai="${k}">${v.label}</button>`).join('')}</div>
+      ${AI_LEVELS[cfg.ai]?.slow ? `<p class="muted small">Extreme plays much better than Normal, but each game takes about 150 times longer, so it runs on ${workerCount(cfg.ai)} CPU cores at once. Use it to double-check what Normal finds.</p>` : ''}</div>
+    ${AI_LEVELS[cfg.ai]?.slow ? `<label class="check"><input type="checkbox" id="compare" ${cfg.compare ? 'checked' : ''}> Also run Normal on the same games and compare (adds a <b>Skill</b> column)</label>` : ''}
     <div class="sim-actions">
       ${running ? '<button class="btn danger" data-act="stop">Stop</button>' : '<button class="btn primary big" data-act="run">Run simulation</button>'}
       ${last && !running ? '<button class="btn" data-act="csv">Download card stats (CSV)</button>' : ''}
     </div>
-    ${p ? `<div class="progress"><i style="width:${(p.done / p.total) * 100}%"></i></div><div class="muted small">${p.done} / ${p.total} games · ${(p.elapsed / 1000).toFixed(1)}s</div>` : ''}
+    ${p ? `<div class="progress"><i style="width:${(p.done / p.total) * 100}%"></i></div><div class="muted small">${p.label ? esc(p.label) + ': ' : ''}${p.done} / ${p.total} games · ${(p.elapsed / 1000).toFixed(1)}s</div>` : ''}
     <details class="howread"><summary>How to read the results</summary>
       <p><b>Win rate when drawn</b>: how often a deck won in games where this card showed up in its hand. <b>Not drawn</b>: games where it was in the deck but never drawn.</p>
       <p><b>Impact</b>: the difference between those two, compared with the average card. A big positive number means drawing this card swings games more than a typical card does, so it may be <b>too strong</b>. A big negative number means it may be <b>too weak</b>. Cheap filler cards naturally sit a bit below zero.</p>
       <p><b>Played when drawn</b>: if the computer rarely plays a card it holds, the card may be too expensive, too situational, or the AI may not understand it.</p>
+      <p><b>Skill</b> (when Extreme is compared with Normal): the card's impact with Extreme minus its impact with Normal. A big positive number means the card gets better with smarter play, so Normal-only results undervalue it. A big negative number means it mostly wins against sloppy play. Skill is noisy: with 1,000 games only differences above about 10 points mean much; with 4,000 games, about 5.</p>
       <p>Flags appear at ±6 points of impact once a card has been drawn in ${MIN_SAMPLE}+ games. Results come from the computer playing both sides, so treat them as a guide and confirm by playing yourself.</p>
     </details>`;
 }
@@ -91,21 +95,24 @@ function wrBar(wr) {
 
 function resultsHtml() {
   if (!last) {
-    return `<div class="panel empty-results"><h2>No results yet</h2><p class="muted">Pick a mode and press <b>Run simulation</b>. A thousand games usually takes a few seconds.</p></div>`;
+    return `<div class="panel empty-results"><h2>No results yet</h2><p class="muted">Pick a mode and press <b>Run simulation</b>. A thousand games usually takes a few seconds with Normal, or around half a minute with Extreme.</p></div>`;
   }
   const s = last.summary;
+  const b = last.baseline;
   const tiles = `<div class="tiles">
-    <div class="tile"><span class="t-num">${s.games}</span><span class="t-lbl">games${last.stopped ? ' (stopped early)' : ''}</span></div>
-    <div class="tile"><span class="t-num">${s.avgRounds.toFixed(1)}</span><span class="t-lbl">rounds per game</span></div>
-    <div class="tile"><span class="t-num">${pct(s.firstWR)}</span><span class="t-lbl">first player win rate</span></div>
+    <div class="tile"><span class="t-num">${s.games}</span><span class="t-lbl">games${last.stopped ? ' (stopped early)' : ''} · ${esc(AI_LEVELS[last.cfg.ai]?.label || 'Normal')} AI${b ? ', compared with Normal' : ''}</span></div>
+    <div class="tile"><span class="t-num">${s.avgRounds.toFixed(1)}</span><span class="t-lbl">rounds per game${b ? ` (Normal: ${b.avgRounds.toFixed(1)})` : ''}</span></div>
+    <div class="tile"><span class="t-num">${pct(s.firstWR)}</span><span class="t-lbl">first player win rate${b ? ` (Normal: ${pct(b.firstWR)})` : ''}</span></div>
     <div class="tile"><span class="t-num">${s.draws}</span><span class="t-lbl">draws (turn limit)</span></div>
   </div>`;
+  // With a Normal baseline, each row also shows Normal's win rate on the same games.
   const table = (title, rows, sub) =>
-    `<div class="panel"><h3>${title}</h3>${sub ? `<p class="muted small">${sub}</p>` : ''}<table class="data"><thead><tr><th>Name</th><th>Games</th><th>Win rate</th><th></th></tr></thead><tbody>${rows
-      .map((r) => `<tr><td>${r.label}</td><td>${r.games}</td><td>${pct(r.wr)}</td><td>${wrBar(r.wr)}</td></tr>`)
+    `<div class="panel"><h3>${title}</h3>${sub ? `<p class="muted small">${sub}</p>` : ''}<table class="data"><thead><tr><th>Name</th><th>Games</th><th>Win rate</th>${b ? '<th>Normal</th><th>Change</th>' : ''}<th></th></tr></thead><tbody>${rows
+      .map((r) => `<tr><td>${r.label}</td><td>${r.games}</td><td>${pct(r.wr)}</td>${b ? `<td>${pct(r.base)}</td><td>${r.base == null ? '–' : signedPct(r.wr - r.base)}</td>` : ''}<td>${wrBar(r.wr)}</td></tr>`)
       .join('')}</tbody></table></div>`;
-  const facRows = s.factions.map((f) => ({ ...f, label: `<span class="dot" style="--fc:${factionOf(f.name).color}"></span>${esc(factionOf(f.name).name)}` }));
-  const deckRows = s.decks.map((d) => ({ ...d, label: esc(d.name) }));
+  const baseWr = (list, name) => (b ? b[list].find((x) => x.name === name)?.wr : null);
+  const facRows = s.factions.map((f) => ({ ...f, base: baseWr('factions', f.name), label: `<span class="dot" style="--fc:${factionOf(f.name).color}"></span>${esc(factionOf(f.name).name)}` }));
+  const deckRows = s.decks.map((d) => ({ ...d, base: baseWr('decks', d.name), label: esc(d.name) }));
   let blocks = '';
   if (last.cfg.mode === 'random') {
     blocks = `<div class="two-col">${table('Factions', facRows, 'Win rate of decks that contain the faction.')}${table('Faction pairs', deckRows)}</div>`;
@@ -143,8 +150,20 @@ const COLS = [
   ['avgRound', 'Avg round played'],
 ];
 
+/** Card rows, with Normal's impact and the Skill difference added when there is a baseline. */
+function cardRows(s, b) {
+  const base = b ? Object.fromEntries(b.cards.map((r) => [r.id, r])) : null;
+  return s.cards.map((r) => {
+    if (!base) return r;
+    const normalImpact = base[r.id]?.relIwd ?? null;
+    return { ...r, normalImpact, skill: normalImpact != null && r.relIwd != null ? r.relIwd - normalImpact : null };
+  });
+}
+
 function cardsTableHtml(s) {
-  const rows = s.cards.filter((r) => store.db.get(r.id)?.collectible !== false).slice();
+  const b = last.baseline;
+  const cols = b ? [...COLS.slice(0, 7), ['normalImpact', 'Impact at Normal'], ['skill', 'Skill'], ...COLS.slice(7)] : COLS;
+  const rows = cardRows(s, b).filter((r) => store.db.get(r.id)?.collectible !== false);
   const k = sort.key;
   rows.sort((a, b) => {
     const x = a[k];
@@ -157,7 +176,7 @@ function cardsTableHtml(s) {
   const flag = (f) => `<span class="flag flag-${f.replace(/\s/g, '-')}">${f === 'strong' ? 'too strong?' : f === 'weak' ? 'too weak?' : f}</span>`;
   return `<div class="panel"><h3>Cards</h3>
     <p class="muted small">Click a column to sort. Click a card name to open it in the editor.</p>
-    <div class="table-wrap"><table class="data cards-table"><thead><tr>${COLS.map(([key, label]) => `<th data-sort="${key}" class="${sort.key === key ? 'sorted' : ''}">${label}${sort.key === key ? (sort.dir < 0 ? ' ▾' : ' ▴') : ''}</th>`).join('')}<th>Flags</th></tr></thead>
+    <div class="table-wrap"><table class="data cards-table"><thead><tr>${cols.map(([key, label]) => `<th data-sort="${key}" class="${sort.key === key ? 'sorted' : ''}">${label}${sort.key === key ? (sort.dir < 0 ? ' ▾' : ' ▴') : ''}</th>`).join('')}<th>Flags</th></tr></thead>
     <tbody>${rows
       .map(
         (r) => `<tr>
@@ -166,6 +185,7 @@ function cardsTableHtml(s) {
         <td>${r.cost}</td><td>${r.games}</td>
         <td>${pct(r.gihWR)}</td><td>${pct(r.gnsWR)}</td>
         <td class="${r.relIwd >= 0.06 ? 'hot' : r.relIwd <= -0.06 ? 'cold' : ''}">${signedPct(r.relIwd)}</td>
+        ${b ? `<td>${signedPct(r.normalImpact)}</td><td class="${r.skill >= 0.1 ? 'hot' : r.skill <= -0.1 ? 'cold' : ''}">${signedPct(r.skill)}</td>` : ''}
         <td>${pct(r.playRate, 0)}</td><td>${r.avgRound == null ? '–' : r.avgRound.toFixed(1)}</td>
         <td>${r.flags.map(flag).join(' ')}</td>
       </tr>`
@@ -173,9 +193,15 @@ function cardsTableHtml(s) {
       .join('')}</tbody></table></div></div>`;
 }
 
+function workerCount(level) {
+  if (!AI_LEVELS[level]?.slow) return 1;
+  return Math.max(1, Math.min((navigator.hardwareConcurrency || 4) - 1, 8));
+}
+
 function buildConfig() {
   const byId = (id) => store.decks.find((d) => d.id === id);
-  const base = { cards: store.cards, rules: store.rules, noise: [AI_LEVELS[cfg.ai].noise, AI_LEVELS[cfg.ai].noise] };
+  // One seed shared by all workers, so together they play exactly the games one worker would.
+  const base = { cards: store.cards, rules: store.rules, ai: AI_LEVELS[cfg.ai] ? cfg.ai : 'normal', seed: randomSeed() };
   if (cfg.mode === 'random') return { ...base, mode: 'random', games: cfg.games };
   if (cfg.mode === 'rr') {
     const decks = cfg.decks.map(byId).filter(Boolean);
@@ -196,31 +222,60 @@ function run() {
     toast(err.message, 'warn');
     return;
   }
-  if (worker) worker.terminate();
-  worker = new Worker(new URL('../engine/simworker.js', import.meta.url), { type: 'module' });
+  stopWorkers();
   running = true;
-  progress = { done: 0, total: totalGames(config), elapsed: 0 };
-  worker.onmessage = (e) => {
-    const m = e.data;
-    if (m.type === 'error') {
-      running = false;
-      toast('Simulation error: ' + m.message, 'error');
-      console.error(m.message);
+  // Comparing: play the same games (same seed) with Normal first, then with Extreme.
+  const phases = AI_LEVELS[config.ai]?.slow && cfg.compare ? [{ ...config, ai: 'normal' }, config] : [config];
+  runPhase(phases, 0, null);
+}
+
+function runPhase(phases, idx, baseline) {
+  const config = phases[idx];
+  const n = workerCount(config.ai);
+  const total = totalGames(config);
+  const started = Date.now();
+  const label = phases.length > 1 ? `Step ${idx + 1} of ${phases.length}, ${AI_LEVELS[config.ai].label}` : '';
+  const shards = Array.from({ length: n }, () => ({ done: 0, agg: null, finished: false, stopped: false }));
+  progress = { done: 0, total, elapsed: 0, label };
+  workers = shards.map((sh, k) => {
+    const w = new Worker(new URL('../engine/simworker.js', import.meta.url), { type: 'module' });
+    w.onmessage = (e) => {
+      const m = e.data;
+      if (m.type === 'error') {
+        stopWorkers();
+        running = false;
+        toast('Simulation error: ' + m.message, 'error');
+        console.error(m.message);
+        render();
+        return;
+      }
+      sh.done = m.done;
+      sh.agg = m.agg;
+      if (m.type === 'done') {
+        sh.finished = true;
+        sh.stopped = m.stopped;
+      }
+      const agg = shards.reduce((acc, x) => (x.agg ? mergeAggregate(acc, x.agg) : acc), newAggregate());
+      const stopped = shards.some((x) => x.stopped);
+      progress = { done: shards.reduce((a, x) => a + x.done, 0), total, elapsed: Date.now() - started, label };
+      last = { summary: summarize(agg, store.db), cfg: { mode: config.mode, ai: config.ai }, stopped, baseline };
+      if (shards.every((x) => x.finished)) {
+        stopWorkers();
+        if (!stopped && idx + 1 < phases.length) return runPhase(phases, idx + 1, last.summary);
+        running = false;
+        if (stopped) toast('Simulation stopped.');
+      }
       render();
-      return;
-    }
-    progress = { done: m.done, total: m.total, elapsed: m.elapsed };
-    last = { summary: summarize(m.agg, store.db), cfg: { mode: config.mode }, stopped: m.stopped };
-    if (m.type === 'done') {
-      running = false;
-      worker.terminate();
-      worker = null;
-      if (m.stopped) toast('Simulation stopped.');
-    }
-    render();
-  };
-  worker.postMessage({ type: 'run', config });
+    };
+    w.postMessage({ type: 'run', config, shard: k, shards: n });
+    return w;
+  });
   render();
+}
+
+function stopWorkers() {
+  for (const w of workers) w.terminate();
+  workers = [];
 }
 
 function onClick(e) {
@@ -254,7 +309,7 @@ function onClick(e) {
   const act = t.closest('[data-act]');
   if (!act) return;
   if (act.dataset.act === 'run') run();
-  if (act.dataset.act === 'stop' && worker) worker.postMessage({ type: 'stop' });
+  if (act.dataset.act === 'stop') for (const w of workers) w.postMessage({ type: 'stop' });
   if (act.dataset.act === 'csv') exportCsv();
 }
 
@@ -266,15 +321,17 @@ function onChange(e) {
     cfg.decks = t.checked ? [...new Set([...cfg.decks, id])] : cfg.decks.filter((x) => x !== id);
   }
   if (t.dataset.h2h) cfg.h2h[+t.dataset.h2h] = t.value;
+  if (t.id === 'compare') cfg.compare = t.checked;
   storage.set('sim', cfg);
 }
 
 function exportCsv() {
   const s = last.summary;
-  const head = ['id', 'name', 'faction', 'cost', 'type', 'games_in_deck', 'win_rate_drawn', 'win_rate_not_drawn', 'impact_vs_avg', 'played_when_drawn', 'avg_round_played', 'flags'];
+  const b = last.baseline;
+  const head = ['id', 'name', 'faction', 'cost', 'type', 'games_in_deck', 'win_rate_drawn', 'win_rate_not_drawn', 'impact_vs_avg', ...(b ? ['impact_at_normal', 'skill'] : []), 'played_when_drawn', 'avg_round_played', 'flags'];
   const f = (x) => (x == null ? '' : typeof x === 'number' ? +x.toFixed(4) : `"${String(x).replace(/"/g, '""')}"`);
   const lines = [head.join(',')].concat(
-    s.cards.map((r) => [r.id, r.name, r.faction, r.cost, r.type, r.games, r.gihWR, r.gnsWR, r.relIwd, r.playRate, r.avgRound, r.flags.join('; ')].map(f).join(','))
+    cardRows(s, b).map((r) => [r.id, r.name, r.faction, r.cost, r.type, r.games, r.gihWR, r.gnsWR, r.relIwd, ...(b ? [r.normalImpact, r.skill] : []), r.playRate, r.avgRound, r.flags.join('; ')].map(f).join(','))
   );
   download(`card-stats-${new Date().toISOString().slice(0, 10)}.csv`, lines.join('\n'), 'text/csv');
 }

@@ -2,7 +2,7 @@
 
 import { store, sortCards } from '../store.js';
 import * as E from '../engine/engine.js';
-import { chooseAction, aiMulligan, AI_LEVELS } from '../engine/ai.js';
+import { createAi, AI_LEVELS } from '../engine/players.js';
 import { randomDeck, validateDeck } from '../engine/decks.js';
 import { KEYWORDS, STATUSES, TRIGGERS, TARGETS } from '../engine/defs.js';
 import { randomSeed } from '../engine/rng.js';
@@ -19,6 +19,7 @@ const MODES = {
 
 let root = null;
 let G = null; // the running game session (survives switching tabs)
+let gameCount = 0;
 let showSetup = true;
 const setup = Object.assign(
   { mode: 'ai', deck0: '', deck1: 'random', ai: 'normal', first: 'random', dev: false, speed: 'normal' },
@@ -116,7 +117,7 @@ function renderSetup() {
         <div class="field"><label for="deck1">${labels[1]}</label><select id="deck1">${deckOptions(setup.deck1)}</select></div>
       </div>
       <div class="grid2">
-        ${m !== 'hotseat' ? `<div class="field"><label>Computer skill</label>${seg('ai', { normal: AI_LEVELS.normal.label, easy: AI_LEVELS.easy.label }, setup.ai)}</div>` : ''}
+        ${m !== 'hotseat' ? `<div class="field"><label>Computer skill</label>${seg('ai', Object.fromEntries(Object.entries(AI_LEVELS).map(([k, v]) => [k, v.label])), setup.ai)}<p class="muted small">${esc(AI_LEVELS[setup.ai]?.desc || '')}</p></div>` : ''}
         <div class="field"><label>Goes first</label>${seg('first', firstOpts, String(setup.first))}</div>
       </div>
       ${m !== 'hotseat' ? `<div class="field"><label>Computer speed</label>${seg('speed', { slow: 'Slow', normal: 'Normal', fast: 'Fast', instant: 'Instant' }, setup.speed)}</div>` : ''}
@@ -166,7 +167,7 @@ function startGame(cfg) {
     return;
   }
   const mode = MODES[cfg.mode];
-  const noise = AI_LEVELS[cfg.ai]?.noise || 0;
+  const level = AI_LEVELS[cfg.ai] ? cfg.ai : 'normal';
   const rules = cfg.rulesOverride ? { ...store.rules, ...cfg.rulesOverride } : store.rules;
   const state = E.createGame(db, rules, {
     decks: decks.map((d) => E.expandDeck(d.cards, db)),
@@ -176,23 +177,29 @@ function startGame(cfg) {
     seed,
   });
   G = {
+    id: ++gameCount,
     state,
     db,
     cfg,
     decks,
     mode: cfg.mode,
     controllers: mode.controllers.slice(),
-    noise: [noise, noise],
+    level,
+    // Fast levels run right here; slow ones (Extreme) think in a Web Worker (see askAi).
+    ai: mode.controllers.map((c) => (c === 'ai' && !AI_LEVELS[level].slow ? createAi(level) : null)),
     viewer: 0,
     dev: !!cfg.dev,
     paused: false,
     aiTimer: null,
+    aiPending: false,
     aiSteps: 0,
     aiTurn: -1,
     ui: { sel: null, pending: null, valid: new Set(), hint: '', aiFocus: [], mull: new Set(), passTo: null, hideOver: false },
   };
   for (let i = 0; i < 2; i++) {
-    if (G.controllers[i] === 'ai' && state.phase === 'mulligan') E.mulligan(state, db, i, aiMulligan(state, db, i));
+    if (G.controllers[i] !== 'ai' || state.phase !== 'mulligan') continue;
+    if (G.ai[i]) E.mulligan(state, db, i, G.ai[i].mulligan(state, db, i));
+    else aiMulliganRemote(i);
   }
   if (G.mode === 'hotseat') G.ui.passTo = neededViewer();
   showSetup = false;
@@ -793,12 +800,93 @@ function afterChange() {
 
 // ------------------------------------------------------------------ AI turns
 
+let aiWorker = null;
+let aiWorkerCards = null; // the db whose cards the worker currently has
+let aiReqSeq = 0;
+const aiWaiting = new Map();
+
+/** Ask the AI worker for a 'move' or a 'mulligan' for `seat`. Resolves with its answer. */
+function askAi(kind, seat) {
+  if (!aiWorker) {
+    aiWorker = new Worker(new URL('../engine/aiworker.js', import.meta.url), { type: 'module' });
+    aiWorker.onmessage = (e) => {
+      const m = e.data;
+      const w = aiWaiting.get(m.reqId);
+      if (!w) return;
+      aiWaiting.delete(m.reqId);
+      if (m.type === 'error') w.reject(new Error(m.message));
+      else w.resolve(m.result);
+    };
+    aiWorker.onerror = (e) => {
+      for (const w of aiWaiting.values()) w.reject(new Error(e.message || 'The computer player crashed'));
+      aiWaiting.clear();
+      aiWorker = null;
+      aiWorkerCards = null;
+    };
+  }
+  if (aiWorkerCards !== G.db) {
+    aiWorker.postMessage({ type: 'cards', cards: [...G.db.values()] });
+    aiWorkerCards = G.db;
+  }
+  const reqId = ++aiReqSeq;
+  const state = { ...G.state, log: [], fx: [] }; // the log isn't needed and can be long
+  aiWorker.postMessage({ type: kind, reqId, gameId: G.id, seat, spec: G.level, state });
+  return new Promise((resolve, reject) => aiWaiting.set(reqId, { resolve, reject }));
+}
+
+function aiMulliganRemote(i) {
+  const g = G;
+  askAi('mulligan', i).then(
+    (uids) => {
+      if (G !== g) return;
+      E.mulligan(G.state, G.db, i, uids);
+      afterChange();
+    },
+    (err) => {
+      if (G !== g) return;
+      console.error(err);
+      E.mulligan(G.state, G.db, i, []);
+      afterChange();
+    }
+  );
+}
+
+const sameAction = (a, b) => a.type === b.type && a.uid === b.uid && a.target === b.target && (a.targets || []).join() === (b.targets || []).join();
+
 function maybeRunAi() {
-  if (!root || !G || showSetup || G.aiTimer || G.paused) return;
+  if (!root || !G || showSetup || G.aiTimer || G.aiPending || G.paused) return;
   const s = G.state;
   if (s.winner !== null || s.phase !== 'main') return;
   if (G.controllers[s.active] !== 'ai') return;
-  G.aiTimer = setTimeout(aiThink, SPEEDS[setup.speed]);
+  const delay = SPEEDS[setup.speed];
+  if (G.ai[s.active]) {
+    G.aiTimer = setTimeout(aiThink, delay);
+    return;
+  }
+  // Slow levels think in the worker. The move is played once both the thinking and the usual
+  // pause for the chosen speed are over.
+  const g = G;
+  const started = performance.now();
+  G.aiPending = true;
+  askAi('move', s.active).then(
+    (a) => {
+      if (G !== g) return;
+      G.aiPending = false;
+      if (!root || G.paused || showSetup) return; // maybeRunAi asks again when play resumes
+      if (!E.legalActions(G.state, G.db).some((b) => sameAction(a, b))) return maybeRunAi(); // the game changed meanwhile
+      G.aiTimer = setTimeout(() => {
+        G.aiTimer = null;
+        if (root && !G.paused) aiAct(a);
+      }, Math.max(0, delay - (performance.now() - started)));
+    },
+    (err) => {
+      if (G !== g) return;
+      G.aiPending = false;
+      console.error(err);
+      toast('The computer player hit an error, so it ends its turn. Details are in the browser console.', 'error');
+      if (root && !G.paused) aiAct({ type: 'end' });
+    }
+  );
 }
 
 function aiThink() {
@@ -806,12 +894,18 @@ function aiThink() {
   if (!root || !G || G.paused) return;
   const s = G.state;
   if (s.winner !== null || G.controllers[s.active] !== 'ai') return;
+  aiAct(G.ai[s.active].chooseAction(s, G.db));
+}
+
+function aiAct(chosen) {
+  const s = G.state;
+  if (s.winner !== null || s.phase !== 'main' || G.controllers[s.active] !== 'ai') return;
   if (G.aiTurn !== s.turn) {
     G.aiTurn = s.turn;
     G.aiSteps = 0;
   }
   G.aiSteps++;
-  const a = G.aiSteps > 60 ? { type: 'end' } : chooseAction(s, G.db, { noise: G.noise[s.active] });
+  const a = G.aiSteps > 60 ? { type: 'end' } : chosen;
   if (a.type === 'attack' || (a.type === 'play' && a.targets.some(Boolean))) {
     G.ui.aiFocus = a.type === 'attack' ? ['U' + a.uid, a.target] : a.targets.filter(Boolean);
     renderGame();

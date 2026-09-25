@@ -8,6 +8,9 @@
     "start": "node server.js --open",
     "serve": "node server.js",
     "sim": "node tools/simulate.js",
+    "arena": "node tools/arena.js",
+    "puzzles": "node tools/puzzles.js",
+    "tune": "node tools/tune.js",
     "replay": "node tools/replay.js",
     "test": "node tools/selftest.js"
   },

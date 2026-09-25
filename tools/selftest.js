@@ -9,6 +9,9 @@ import { fileURLToPath } from 'node:url';
 import * as E from '../public/js/engine/engine.js';
 import { cardText } from '../public/js/engine/text.js';
 import { chooseAction } from '../public/js/engine/ai.js';
+import { createAi, AI_LEVELS } from '../public/js/engine/players.js';
+import { determinize } from '../public/js/engine/extreme.js';
+import { PUZZLES, puzzleDb, runPuzzle } from './puzzles.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cards = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'cards.json'), 'utf8'));
@@ -362,6 +365,69 @@ test('AI finishes a whole game against itself', () => {
   let n = 0;
   while (s.winner === null && n++ < 3000) E.applyAction(s, db, chooseAction(s, db));
   assert.notEqual(s.winner, null);
+});
+
+test('every difficulty level finishes a game with only legal actions', () => {
+  const decks = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'decks.json'), 'utf8'));
+  for (const level of Object.keys(AI_LEVELS)) {
+    const s = E.createGame(db, {}, { decks: [E.expandDeck(decks[0].cards, db), E.expandDeck(decks[3].cards, db)], seed: 11 });
+    const ais = [createAi(level, { seed: 1 }), createAi(level, { seed: 2 })];
+    E.mulligan(s, db, 0, ais[0].mulligan(s, db, 0));
+    E.mulligan(s, db, 1, ais[1].mulligan(s, db, 1));
+    let n = 0;
+    while (s.winner === null && n++ < 3000) {
+      const a = ais[s.active].chooseAction(s, db);
+      assert.equal(E.applyAction(s, db, a), true, `${level} chose an illegal action: ${JSON.stringify(a)}`);
+    }
+    assert.notEqual(s.winner, null, `${level} game did not finish`);
+  }
+});
+
+/** A copy of `s` where only what the active player can't see differs: which of the opponent's
+ *  remaining cards are in their hand, the order of both decks, and the random number state. */
+function reshuffleHidden(s) {
+  const me = s.active;
+  const other = E.cloneState(s);
+  const o = other.players[1 - me];
+  const hidden = o.hand.filter((c) => !c.revealed);
+  const swapped = o.deck.slice(0, hidden.length);
+  o.deck = [...hidden, ...o.deck.slice(hidden.length)].reverse();
+  o.hand = [...o.hand.filter((c) => c.revealed), ...swapped];
+  other.players[me].deck.reverse();
+  other.rng = (s.rng ^ 0xdeadbeef) >>> 0;
+  return { other, hidden: hidden.length };
+}
+
+test('Extreme does not peek at hidden cards', () => {
+  const decks = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'decks.json'), 'utf8'));
+  const s = E.createGame(db, { mulligan: false }, { decks: [E.expandDeck(decks[2].cards, db), E.expandDeck(decks[1].cards, db)], seed: 5 });
+  const uids = (cards) => cards.map((c) => c.uid);
+  let checked = 0;
+  while (s.winner === null && checked < 10) {
+    E.applyAction(s, db, chooseAction(s, db));
+    if (s.turn < 5 || s.winner !== null || E.legalActions(s, db).length < 3) continue;
+    const { other, hidden } = reshuffleHidden(s);
+    if (!hidden) continue;
+    const me = s.active;
+    // What Extreme imagines must be exactly the same whichever version of the truth it is given...
+    const d1 = determinize(s, me, { rng: 9 });
+    const d2 = determinize(other, me, { rng: 9 });
+    for (const i of [0, 1]) {
+      assert.deepEqual(uids(d1.players[i].hand), uids(d2.players[i].hand));
+      assert.deepEqual(uids(d1.players[i].deck), uids(d2.players[i].deck));
+    }
+    assert.equal(d1.rng, d2.rng);
+    // ...and so must what it decides.
+    assert.deepEqual(createAi('extreme', { seed: 3 }).chooseAction(s, db), createAi('extreme', { seed: 3 }).chooseAction(other, db));
+    checked++;
+  }
+  assert.equal(checked, 10);
+});
+
+test('Extreme solves every AI puzzle', () => {
+  const pdb = puzzleDb();
+  const failed = PUZZLES.filter((p) => !runPuzzle(p, 'extreme', pdb).solved).map((p) => p.id);
+  assert.deepEqual(failed, []);
 });
 
 // ---------------------------------------------------------------- run

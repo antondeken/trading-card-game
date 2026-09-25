@@ -39,4 +39,6 @@ Cards, decks and rules you edit in the app are saved to `data/cards.json`, `data
 |---|---|
 | `npm start` | Run the app and open it in the browser |
 | `npm test` | Run the self-test |
-| `npm run sim` | Run balance simulations from the command line |
+| `npm run sim` | Run balance simulations from the command line (`-- --compare` for Normal vs Extreme side by side) |
+| `npm run arena` | Measure how often one AI level beats another |
+| `npm run puzzles` | Check each AI level on positions with a known best play |
