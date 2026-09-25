@@ -1,6 +1,9 @@
 // Card Lab rules engine. Pure functions over a plain-object game state, shared by the
 // browser UI, the simulator worker and the command-line tools.
 //
+// Hand cards are { uid, id }, plus `revealed: true` when both players know the card is
+// there (the second player's Spark, a unit bounced back to hand). The AI uses that flag.
+//
 // References to things on the table are short strings:
 //   'L0' / 'L1'  = leader of player 0 / 1
 //   'U<uid>'     = the unit with that uid
@@ -206,7 +209,7 @@ function beginPlay(state, db) {
   state.phase = 'main';
   const second = state.players[1 - state.firstPlayer];
   if (state.rules.secondPlayerGetsSpark && db.has('spark')) {
-    second.hand.push({ uid: state.nextUid++, id: 'spark' });
+    second.hand.push({ uid: state.nextUid++, id: 'spark', revealed: true });
   }
   for (const p of state.players) if (p.stats) for (const c of p.hand) p.stats.drawn[c.id] = true;
   startTurn(state, db);
@@ -737,7 +740,7 @@ function applyToTarget(state, db, ab, ref, ctx, n) {
       owner.board.splice(owner.board.indexOf(u), 1);
       const def = db.get(u.id);
       if (def && def.collectible !== false && owner.hand.length < state.rules.maxHandSize) {
-        owner.hand.push({ uid: state.nextUid++, id: u.id });
+        owner.hand.push({ uid: state.nextUid++, id: u.id, revealed: true });
         log(state, `${name} returns to ${owner.name}'s hand.`);
       } else {
         log(state, `${name} is removed from the board.`);

@@ -2,12 +2,15 @@
 // Used by the in-browser simulator (via simworker.js) and by tools/simulate.js.
 
 import { createGame, applyAction, mulligan, expandDeck, mergeRules } from './engine.js';
-import { chooseAction, aiMulligan } from './ai.js';
+import { createAi } from './players.js';
 import { randomDeck, deckFactions } from './decks.js';
 import { nextRandom, randomSeed } from './rng.js';
 
-/** Play one full AI-vs-AI game. `decks` are deck objects ({ name, cards: {id: n} }). */
-export function playAiGame(db, rules, decks, { seed = randomSeed(), noise = [0, 0], firstPlayer = 'random' } = {}) {
+/**
+ * Play one full AI-vs-AI game. `decks` are deck objects ({ name, cards: {id: n} }).
+ * `ai` is the level (or spec string, see players.js) for each seat.
+ */
+export function playAiGame(db, rules, decks, { seed = randomSeed(), ai = ['normal', 'normal'], firstPlayer = 'random' } = {}) {
   const s = createGame(db, rules, {
     decks: decks.map((d) => expandDeck(d.cards, db)),
     names: decks.map((d, i) => `P${i + 1}`),
@@ -17,15 +20,14 @@ export function playAiGame(db, rules, decks, { seed = randomSeed(), noise = [0, 
     record: true,
     quiet: true,
   });
+  const players = ai.map((spec, k) => createAi(spec, { seed: ((seed ^ 0xa5a5a5a5) + k * 0x9e3779b9) >>> 0 }));
   if (s.phase === 'mulligan') {
-    mulligan(s, db, 0, aiMulligan(s, db, 0));
-    mulligan(s, db, 1, aiMulligan(s, db, 1));
+    mulligan(s, db, 0, players[0].mulligan(s, db, 0));
+    mulligan(s, db, 1, players[1].mulligan(s, db, 1));
   }
-  const jitter = { rng: (seed ^ 0xa5a5a5a5) >>> 0 };
-  const rand = () => nextRandom(jitter);
   let steps = 0;
   while (s.winner === null && steps++ < 4000) {
-    const a = chooseAction(s, db, { noise: noise[s.active], rand });
+    const a = players[s.active].chooseAction(s, db);
     if (applyAction(s, db, a) !== true && a.type !== 'end') applyAction(s, db, { type: 'end' });
   }
   return {
@@ -63,6 +65,30 @@ export function totalGames({ mode, decks, games }) {
 
 export function newAggregate() {
   return { games: 0, draws: 0, firstWins: 0, turnSum: 0, decks: {}, factions: {}, match: {}, cards: {} };
+}
+
+/** Add the counts in `from` into `into` (used to combine results from several threads). */
+export function mergeAggregate(into, from) {
+  const add = (a, b) => {
+    for (const k in b) {
+      if (typeof b[k] === 'number') a[k] = (a[k] || 0) + b[k];
+      else add((a[k] ||= {}), b[k]);
+    }
+  };
+  add(into, from);
+  return into;
+}
+
+/**
+ * Every game of a simulation in order: { index, pair, seed }. Threads each play the games
+ * whose index matches their shard, so the results don't depend on how many threads ran.
+ */
+export function* simGames(cards, rules, cfg, seed) {
+  const holder = { rng: (seed ^ 0x1234567) >>> 0 };
+  let index = 0;
+  for (const pair of matchups({ ...cfg, cards, rules, seed })) {
+    yield { index: index++, pair, seed: (nextRandom(holder) * 4294967296) >>> 0 };
+  }
 }
 
 export function addResult(agg, res, decks, db) {
@@ -167,19 +193,22 @@ export function summarize(agg, db) {
   };
 }
 
-/** Run a whole simulation synchronously (CLI). `onProgress(done, total)` is optional. */
-export function runSimulation(db, cards, rules, cfg, onProgress) {
+/**
+ * Run a simulation (or one shard of it) synchronously. `onProgress(done, agg)` is optional and
+ * may return true to stop early. cfg.ai: the level for both seats (default 'normal').
+ */
+export function runSimulation(db, cards, rules, cfg, onProgress, { shard = 0, shards = 1 } = {}) {
   const r = mergeRules(rules);
   const agg = newAggregate();
   const seed = cfg.seed ?? randomSeed();
-  const holder = { rng: (seed ^ 0x1234567) >>> 0 };
-  const total = totalGames(cfg);
+  const ai = cfg.ai || 'normal';
   let done = 0;
-  for (const pair of matchups({ ...cfg, cards, rules: r, seed })) {
-    const res = playAiGame(db, r, pair, { seed: (nextRandom(holder) * 4294967296) >>> 0, noise: cfg.noise || [0, 0] });
-    addResult(agg, res, pair, db);
+  for (const g of simGames(cards, r, cfg, seed)) {
+    if (g.index % shards !== shard) continue;
+    const res = playAiGame(db, r, g.pair, { seed: g.seed, ai: [ai, ai] });
+    addResult(agg, res, g.pair, db);
     done++;
-    if (onProgress) onProgress(done, total);
+    if (onProgress && onProgress(done, agg)) break;
   }
   return agg;
 }

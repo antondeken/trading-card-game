@@ -7,3 +7,4 @@ data/*.tmp
 .claude/settings.local.json
 data/history/
 data/backups/
+tools/tune-state.json
