@@ -1,0 +1,27 @@
+[
+  {
+    "id": "aggro-a",
+    "name": "Aggro (A)",
+    "cards": { "striker": 5, "starter": 3, "frenzy": 3, "bolt": 4, "scout": 3, "charger": 5, "caller": 3, "warlord": 2, "brute": 2 }
+  },
+  {
+    "id": "attrition-bd",
+    "name": "Attrition (B+D)",
+    "cards": { "crawler": 4, "poison_dart": 3, "sentry": 4, "fortify": 2, "leech": 4, "curse": 3, "mender": 3, "guardian": 2, "plaguebearer": 3, "bastion": 1, "scout": 1 }
+  },
+  {
+    "id": "control-cd",
+    "name": "Control (C+D)",
+    "cards": { "jolt": 3, "channeler": 3, "sentry": 3, "insight": 3, "scout": 3, "mender": 3, "fortify": 2, "shockwave": 2, "guardian": 2, "sage": 3, "brute": 2, "bastion": 1 }
+  },
+  {
+    "id": "tempo-ac",
+    "name": "Tempo (A+C)",
+    "cards": { "striker": 3, "jolt": 3, "channeler": 3, "bolt": 3, "frenzy": 2, "charger": 4, "insight": 2, "shockwave": 2, "warlord": 3, "sage": 2, "scout": 3 }
+  },
+  {
+    "id": "poison-aggro-ab",
+    "name": "Poison Aggro (A+B)",
+    "cards": { "striker": 4, "crawler": 4, "poison_dart": 3, "frenzy": 2, "bolt": 3, "leech": 4, "charger": 4, "curse": 2, "plaguebearer": 2, "warlord": 2 }
+  }
+]

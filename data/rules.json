@@ -1,0 +1,24 @@
+{
+  "deckSize": 30,
+  "maxCopies": 5,
+  "maxFactionsPerDeck": 2,
+  "startingHp": 25,
+  "startingHandFirst": 3,
+  "startingHandSecond": 4,
+  "secondPlayerGetsSpark": true,
+  "startingMaxEnergy": 0,
+  "energyPerTurn": 1,
+  "maxEnergy": 10,
+  "maxBoardSize": 6,
+  "maxHandSize": 10,
+  "fatigue": true,
+  "mulligan": true,
+  "turnLimit": 60,
+  "factions": {
+    "A": { "name": "Faction A", "color": "#e0564a", "identity": "Aggressive: Swift units, direct damage and attack buffs." },
+    "B": { "name": "Faction B", "color": "#a05ad6", "identity": "Attrition: Poison, Toxic, Doom and Drain wear the opponent down." },
+    "C": { "name": "Faction C", "color": "#3d8fe0", "identity": "Control: card draw, Stun, Energy ramp and board sweepers." },
+    "D": { "name": "Faction D", "color": "#d9a929", "identity": "Defensive: Guard, Shield, Block and healing." },
+    "N": { "name": "Neutral", "color": "#8a94a6", "identity": "Usable in any deck." }
+  }
+}

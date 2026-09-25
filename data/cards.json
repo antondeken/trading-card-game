@@ -1,0 +1,410 @@
+[
+  {
+    "id": "starter",
+    "name": "Starter",
+    "faction": "N",
+    "type": "unit",
+    "cost": 1,
+    "attack": 2,
+    "health": 2,
+    "notes": "Vanilla baseline for a 1-cost unit. v0.3: 1/2 -> 2/2 (sim said weak)."
+  },
+  {
+    "id": "scout",
+    "name": "Scout",
+    "faction": "N",
+    "type": "unit",
+    "cost": 2,
+    "attack": 2,
+    "health": 1,
+    "abilities": [
+      {
+        "trigger": "onDeath",
+        "effect": "draw",
+        "amount": 1
+      }
+    ],
+    "notes": "Trades early and replaces itself."
+  },
+  {
+    "id": "caller",
+    "name": "Caller",
+    "faction": "N",
+    "type": "unit",
+    "cost": 3,
+    "attack": 2,
+    "health": 2,
+    "abilities": [
+      {
+        "trigger": "onPlay",
+        "effect": "summon",
+        "cardId": "token",
+        "amount": 2
+      }
+    ],
+    "notes": "Three bodies for one card. Good with board-wide buffs. v0.2: summoned 1 token -> 2 (sim said weak)."
+  },
+  {
+    "id": "brute",
+    "name": "Brute",
+    "faction": "N",
+    "type": "unit",
+    "cost": 5,
+    "attack": 5,
+    "health": 5,
+    "notes": "Vanilla baseline for a 5-cost unit."
+  },
+  {
+    "id": "striker",
+    "name": "Striker",
+    "faction": "A",
+    "type": "unit",
+    "cost": 1,
+    "attack": 2,
+    "health": 1,
+    "keywords": {
+      "swift": true
+    },
+    "notes": "Aggro opener."
+  },
+  {
+    "id": "frenzy",
+    "name": "Frenzy",
+    "faction": "A",
+    "type": "spell",
+    "cost": 1,
+    "abilities": [
+      {
+        "trigger": "onPlay",
+        "effect": "buff",
+        "attack": 2,
+        "health": 1,
+        "target": "ally"
+      },
+      {
+        "trigger": "onPlay",
+        "effect": "grant",
+        "keyword": "swift",
+        "target": "ally"
+      }
+    ],
+    "notes": "Lets a freshly played unit attack right away. v0.3: +2/+0 -> +2/+1 (sim said weak)."
+  },
+  {
+    "id": "bolt",
+    "name": "Bolt",
+    "faction": "A",
+    "type": "spell",
+    "cost": 2,
+    "abilities": [
+      {
+        "trigger": "onPlay",
+        "effect": "damage",
+        "amount": 3,
+        "target": "enemy"
+      }
+    ],
+    "notes": "Removal or reach."
+  },
+  {
+    "id": "charger",
+    "name": "Charger",
+    "faction": "A",
+    "type": "unit",
+    "cost": 3,
+    "attack": 4,
+    "health": 2,
+    "keywords": {
+      "swift": true
+    }
+  },
+  {
+    "id": "warlord",
+    "name": "Warlord",
+    "faction": "A",
+    "type": "unit",
+    "cost": 5,
+    "attack": 4,
+    "health": 4,
+    "abilities": [
+      {
+        "trigger": "onPlay",
+        "effect": "buff",
+        "attack": 1,
+        "health": 1,
+        "target": "otherAllyUnits"
+      }
+    ],
+    "notes": "Rewards going wide."
+  },
+  {
+    "id": "crawler",
+    "name": "Crawler",
+    "faction": "B",
+    "type": "unit",
+    "cost": 1,
+    "attack": 1,
+    "health": 2,
+    "keywords": {
+      "toxic": 1
+    }
+  },
+  {
+    "id": "poison_dart",
+    "name": "Poison Dart",
+    "faction": "B",
+    "type": "spell",
+    "cost": 1,
+    "abilities": [
+      {
+        "trigger": "onPlay",
+        "effect": "poison",
+        "amount": 2,
+        "target": "enemy"
+      }
+    ],
+    "notes": "2 Poison = 2 damage now-ish, then 1 more next turn."
+  },
+  {
+    "id": "leech",
+    "name": "Leech",
+    "faction": "B",
+    "type": "unit",
+    "cost": 3,
+    "attack": 3,
+    "health": 3,
+    "keywords": {
+      "drain": true
+    }
+  },
+  {
+    "id": "curse",
+    "name": "Curse",
+    "faction": "B",
+    "type": "spell",
+    "cost": 3,
+    "abilities": [
+      {
+        "trigger": "onPlay",
+        "effect": "doom",
+        "amount": 2,
+        "target": "enemyUnit"
+      },
+      {
+        "trigger": "onPlay",
+        "effect": "stun",
+        "target": "enemyUnit"
+      }
+    ],
+    "notes": "Removal with a delay: the target can't attack again, can still Guard for one more turn, then dies. v0.3: back to cost 3, added Stun (sim said weak)."
+  },
+  {
+    "id": "plaguebearer",
+    "name": "Plaguebearer",
+    "faction": "B",
+    "type": "unit",
+    "cost": 5,
+    "attack": 3,
+    "health": 3,
+    "abilities": [
+      {
+        "trigger": "onPlay",
+        "effect": "poison",
+        "amount": 1,
+        "target": "allEnemies"
+      }
+    ],
+    "notes": "Delayed sweeper on a body. v0.3: 6-cost 3/4 Poison 2 -> 5-cost 3/3 Toxic 1, Poison 1 (sim said strong twice).",
+    "keywords": {
+      "toxic": 1
+    }
+  },
+  {
+    "id": "jolt",
+    "name": "Jolt",
+    "faction": "C",
+    "type": "spell",
+    "cost": 1,
+    "abilities": [
+      {
+        "trigger": "onPlay",
+        "effect": "damage",
+        "amount": 1,
+        "target": "enemyUnit"
+      },
+      {
+        "trigger": "onPlay",
+        "effect": "stun",
+        "target": "enemyUnit"
+      }
+    ]
+  },
+  {
+    "id": "channeler",
+    "name": "Channeler",
+    "faction": "C",
+    "type": "unit",
+    "cost": 2,
+    "attack": 1,
+    "health": 3,
+    "abilities": [
+      {
+        "trigger": "onPlay",
+        "effect": "gainMaxEnergy",
+        "amount": 1
+      }
+    ],
+    "notes": "Ramp: the new Energy is empty until your next turn. v0.2: 1/3 -> 1/2, v0.4: back to 1/3 (faction C was the weakest)."
+  },
+  {
+    "id": "insight",
+    "name": "Insight",
+    "faction": "C",
+    "type": "spell",
+    "cost": 2,
+    "abilities": [
+      {
+        "trigger": "onPlay",
+        "effect": "draw",
+        "amount": 2
+      }
+    ],
+    "notes": "v0.4: cost 3 -> 2 (faction C was the weakest)."
+  },
+  {
+    "id": "shockwave",
+    "name": "Shockwave",
+    "faction": "C",
+    "type": "spell",
+    "cost": 5,
+    "abilities": [
+      {
+        "trigger": "onPlay",
+        "effect": "damage",
+        "amount": 2,
+        "target": "allEnemyUnits"
+      }
+    ],
+    "notes": "One-sided sweeper. v0.3: cost 4 -> 5 (sim said strong)."
+  },
+  {
+    "id": "sage",
+    "name": "Sage",
+    "faction": "C",
+    "type": "unit",
+    "cost": 5,
+    "attack": 3,
+    "health": 5,
+    "abilities": [
+      {
+        "trigger": "turnEnd",
+        "effect": "draw",
+        "amount": 1
+      }
+    ],
+    "notes": "Card engine. Must be answered."
+  },
+  {
+    "id": "sentry",
+    "name": "Sentry",
+    "faction": "D",
+    "type": "unit",
+    "cost": 2,
+    "attack": 1,
+    "health": 4,
+    "keywords": {
+      "guard": true
+    }
+  },
+  {
+    "id": "fortify",
+    "name": "Fortify",
+    "faction": "D",
+    "type": "spell",
+    "cost": 2,
+    "abilities": [
+      {
+        "trigger": "onPlay",
+        "effect": "block",
+        "amount": 5,
+        "target": "ownLeader"
+      },
+      {
+        "trigger": "onPlay",
+        "effect": "draw",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "mender",
+    "name": "Mender",
+    "faction": "D",
+    "type": "unit",
+    "cost": 3,
+    "attack": 2,
+    "health": 4,
+    "abilities": [
+      {
+        "trigger": "onPlay",
+        "effect": "heal",
+        "amount": 4,
+        "target": "ownLeader"
+      }
+    ]
+  },
+  {
+    "id": "guardian",
+    "name": "Guardian",
+    "faction": "D",
+    "type": "unit",
+    "cost": 5,
+    "attack": 3,
+    "health": 3,
+    "keywords": {
+      "guard": true,
+      "shield": true
+    },
+    "notes": "Guard + Shield is very hard for small units to get through. v0.2: 3/4 -> 2/4, v0.3: 2/4 -> 2/3, v0.4: 4-cost 2/3 -> 5-cost 3/3 (sim said strong every time)."
+  },
+  {
+    "id": "bastion",
+    "name": "Bastion",
+    "faction": "D",
+    "type": "unit",
+    "cost": 7,
+    "attack": 5,
+    "health": 7,
+    "keywords": {
+      "guard": true
+    },
+    "notes": "v0.2: 5/7 -> 4/7, v0.3: 4/7 -> 4/6, v0.4: 6-cost 4/6 -> 7-cost 5/7 (sim said strong)."
+  },
+  {
+    "id": "spark",
+    "name": "Spark",
+    "faction": "N",
+    "type": "spell",
+    "cost": 0,
+    "collectible": false,
+    "abilities": [
+      {
+        "trigger": "onPlay",
+        "effect": "gainEnergy",
+        "amount": 1
+      }
+    ],
+    "notes": "Token given to the player who goes second."
+  },
+  {
+    "id": "token",
+    "name": "Token",
+    "faction": "N",
+    "type": "unit",
+    "cost": 1,
+    "attack": 1,
+    "health": 1,
+    "collectible": false,
+    "notes": "Created by other cards."
+  }
+]

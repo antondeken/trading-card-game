@@ -1,0 +1,17 @@
+{
+  "name": "card-lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Theme-neutral card game prototyping lab: play, design cards, build decks, simulate balance.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js --open",
+    "serve": "node server.js",
+    "sim": "node tools/simulate.js",
+    "replay": "node tools/replay.js",
+    "test": "node tools/selftest.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
