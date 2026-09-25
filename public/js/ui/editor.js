@@ -292,7 +292,7 @@ async function remove() {
   const id = draft.id;
   const decksUsing = store.decks.filter((d) => d.cards[id]);
   const summoners = store.cards.filter((c) => (c.abilities || []).some((a) => a.cardId === id));
-  let msg = `Delete "${draft.name}"? (A backup of cards.json is kept in data/backups.)`;
+  let msg = `Delete "${draft.name}"? (You can undo this from the History tab.)`;
   if (decksUsing.length) msg += `\n\nIt will also be removed from ${decksUsing.length} deck(s): ${decksUsing.map((d) => d.name).join(', ')}.`;
   if (summoners.length) msg += `\n\nWarning: ${summoners.map((c) => c.name).join(', ')} summon this card and will stop working.`;
   if (!confirm(msg)) return;

@@ -5,8 +5,9 @@ import * as decks from './ui/decks.js';
 import * as cards from './ui/editor.js';
 import * as sim from './ui/simview.js';
 import * as rules from './ui/rulesview.js';
+import * as history from './ui/history.js';
 
-const routes = { play, decks, cards, sim, rules };
+const routes = { play, decks, cards, sim, rules, history };
 let current = null;
 let currentName = null;
 let ignoreHash = false;

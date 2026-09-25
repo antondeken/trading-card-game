@@ -16,7 +16,7 @@ It opens http://localhost:5173 in your browser. It only needs [Node.js](https://
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for how to clone the repo, make changes on a branch and share them.
 
-## The five tabs
+## The six tabs
 
 | Tab | What it's for |
 |---|---|
@@ -25,6 +25,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how to clone the repo, make changes o
 | **Cards** | Card editor. Pick keywords, then add abilities as *trigger → effect → target*. Rules text is generated automatically, so what the card says is always what it does. **Playtest** starts a game with two copies of the card in your hand. |
 | **Simulator** | Runs AI-vs-AI games (about 1,000 per second) and reports win rates per faction, deck and card. Cards that swing games unusually hard get flagged *too strong?* or *too weak?*. Click a card to jump to its editor. |
 | **Rules** | Full rules, keyword glossary, and editable game settings (Health, deck size, copies, hand size…) plus faction names and colors. |
+| **History** | Every save of cards, decks and settings, with what changed. Go back to any earlier point, or **Revert all changes** to get back to the last version from GitHub. Going back is recorded too, so it can be undone. |
 
 ## The game (current rules)
 
@@ -113,7 +114,7 @@ The first draft went through four rounds of simulation. Each change is recorded 
 2. **Playtest** it (the button in the editor) and use the sandbox tools to set up the situation you care about.
 3. **Simulate.** Use *Random decks* mode for judging cards and *Round robin* for judging decks. Look at *Impact* and the flags.
 4. **Adjust** the numbers, note the change ("v0.5: 4/3 → 3/3, sim said strong"), and re-run.
-5. Every save keeps the previous version in `data/backups/`, so nothing is lost.
+5. Every save is recorded on the **History** tab. You can see what each save changed and go back to any point, or revert everything to the last version from GitHub.
 
 The simulator's numbers come from the computer playing both sides. It plays reasonably, but it's greedy (it looks one action ahead) and can undervalue cards whose payoff comes several turns later. Use the flags as a starting point and confirm by playing.
 
@@ -133,10 +134,10 @@ npm test                                      # rules self-test
 data/cards.json      all cards (edit here or in the app)
 data/decks.json      saved decks
 data/rules.json      game settings + faction names/colors
-data/backups/        automatic copies from before every save
+data/history/        every saved version (local only, not uploaded to GitHub)
 public/              the app (plain HTML/CSS/JS, no build step)
   js/engine/         rules engine, AI, simulator, shared with the CLI tools
-  js/ui/             the five tabs
+  js/ui/             the six tabs
 server.js            tiny local server (serves the app, saves the JSON files)
 tools/               simulate.js, replay.js, selftest.js
 ```

@@ -5,3 +5,5 @@ Thumbs.db
 *.tmp
 data/*.tmp
 .claude/settings.local.json
+data/history/
+data/backups/

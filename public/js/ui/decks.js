@@ -282,7 +282,7 @@ async function handleAct(act) {
       render();
       return;
     }
-    if (!confirm(`Delete "${draft.name}"? (A backup of decks.json is kept in data/backups.)`)) return;
+    if (!confirm(`Delete "${draft.name}"? (You can undo this from the History tab.)`)) return;
     try {
       await saveDecks(store.decks.filter((d) => d.id !== draft.id));
       selectDeck(store.decks[0]?.id);

@@ -447,10 +447,37 @@ table.data { width: 100%; border-collapse: collapse; font-size: 13px; }
 .fac-key { width: 26px; height: 26px; border-radius: 6px; background: var(--fc); color: #111; font-weight: 800; display: grid; place-items: center; flex: none; }
 input[type="color"] { width: 38px; height: 30px; padding: 2px; flex: none; }
 
+/* ---------------------------------------------------------------- history */
+.historyview { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 14px; padding: 14px; height: 100%; }
+.historyview > .panel { overflow: auto; }
+.commit-box { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+.commit-box.dirty { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
+.hrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: baseline; width: 100%; text-align: left; font: inherit; font-size: 13px; color: var(--text); background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 7px 10px; cursor: pointer; }
+.hrow:hover { background: #20252f; }
+.hrow.on { background: #232a38; border-color: var(--accent-2); }
+.hrow:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.hrow-time { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.hrow-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.htag { font-size: 11px; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); }
+.htag-restore { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.htag-external { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, var(--line)); }
+.timeline .foot { margin-top: 18px; }
+.changes { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.chg { border: 1px solid var(--line); border-left: 3px solid var(--muted); border-radius: 8px; padding: 8px 12px; background: var(--panel-2); }
+.chg-added { border-left-color: var(--ok); }
+.chg-removed { border-left-color: var(--danger); }
+.chg-changed { border-left-color: var(--accent); }
+.chg-op { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-right: 4px; }
+.chg-details { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 4px; font-size: 13px; line-height: 1.5; }
+.chg-label { color: var(--muted); display: inline-block; min-width: 96px; }
+.chg del { color: #ff9a9a; text-decoration: line-through; text-decoration-color: rgba(255, 154, 154, .5); }
+.chg ins { color: #8ee6b4; text-decoration: none; }
+.chg .arrow { color: var(--muted); }
+
 /* ---------------------------------------------------------------- narrow screens */
 @media (max-width: 1100px) {
-  .deckbuilder, .editor, .simview, .rulesview, .setup-wrap { grid-template-columns: minmax(0, 1fr); height: auto; }
-  .deckbuilder > .panel, .editor > .panel, .rulesview > .panel { overflow: visible; }
+  .deckbuilder, .editor, .simview, .rulesview, .historyview, .setup-wrap { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .deckbuilder > .panel, .editor > .panel, .rulesview > .panel, .historyview > .panel { overflow: visible; }
   .game { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 200px; }
   .side { border-left: 0; border-top: 1px solid var(--line); }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
