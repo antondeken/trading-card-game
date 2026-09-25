@@ -32,10 +32,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how to clone the repo, make changes o
 - Each leader has **25 Health**. Reduce the enemy's to 0.
 - **Energy grows**: +1 max Energy each turn (up to 10), refilled every turn. The second player gets an extra card plus a **Spark** (0 cost, +1 Energy once).
 - Decks have **30 cards**, up to **5 copies** of a card, and up to **2 factions** plus Neutral.
-- **Combat**: the attacker picks the target (an enemy unit or the enemy leader). Both units deal their Attack to each other. **Damage stays.** New units can't attack on the turn they're played.
-- Running out of cards causes **fatigue** damage (1, 2, 3…).
+- **Combat**: the attacker picks the target (an enemy unit or the enemy leader). Both units deal their Attack to each other. **Damage stays.** New units can't attack on the turn they're played. Up to **7 units** per side.
+- **Deck-out loses**: if you have to draw from an empty deck, you lose. A card that would clearly draw you out (its own On Play draws are more than your deck has left) can't be played.
 
-All of these numbers can be changed on the Rules tab.
+All of these can be changed on the Rules tab, including switches for fatigue damage instead of deck-out loss, and for turning off counter damage (attackers take no damage back).
 
 ### Keywords and statuses
 

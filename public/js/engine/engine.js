@@ -284,7 +284,17 @@ function drawCards(state, db, i, n, opening = false) {
   const r = state.rules;
   for (let k = 0; k < n; k++) {
     if (!p.deck.length) {
-      if (opening || !r.fatigue) continue;
+      if (opening) continue;
+      if (r.deckOutLoses) {
+        log(state, `${p.name} has no cards left to draw.`);
+        if (state.winner === null) {
+          state.winner = 1 - i;
+          state.phase = 'over';
+          log(state, `${state.players[1 - i].name} wins!`);
+        }
+        return;
+      }
+      if (!r.fatigue) continue;
       p.fatigue++;
       log(state, `${p.name}'s deck is empty: fatigue deals ${p.fatigue} damage.`);
       loseLife(state, i, p.fatigue, 'Fatigue');
@@ -314,7 +324,17 @@ export function playProblem(state, db, i, card) {
   if (def.type === 'spell') {
     for (const s of getTargetSlots(def)) if (!validTargets(state, i, s).length) return 'No valid targets';
   }
+  if (state.rules.deckOutLoses && onPlayDraws(def) > p.deck.length) return 'That would draw from an empty deck and lose the game';
   return null;
+}
+
+/** How many cards a card's own On Play abilities draw for its owner. */
+function onPlayDraws(def) {
+  let n = 0;
+  for (const ab of def.abilities || []) {
+    if (ab.trigger === 'onPlay' && ab.effect === 'draw') n += ab.amount == null || ab.amount === '' ? 1 : Number(ab.amount);
+  }
+  return n;
 }
 
 export function playCard(state, db, uid, targets = []) {
@@ -409,8 +429,9 @@ export function attack(state, db, uid, target) {
   if (target[0] === 'U' && (!tu || !isAlive(tu))) return true;
 
   // Both sides deal damage at the same time, based on Attack before the hit.
+  // With counterDamage off, every attacker behaves as if it had Ranged.
   const hit = a.attack;
-  const back = tu && !a.kw.ranged ? tu.attack : 0;
+  const back = tu && !a.kw.ranged && state.rules.counterDamage ? tu.attack : 0;
   const backKw = tu ? tu.kw : null;
   dealDamage(state, db, target, hit, { owner: i, kw: a.kw });
   if (back > 0) dealDamage(state, db, 'U' + uid, back, { owner: 1 - i, kw: backKw });

@@ -9,9 +9,11 @@
   "startingMaxEnergy": 0,
   "energyPerTurn": 1,
   "maxEnergy": 10,
-  "maxBoardSize": 6,
+  "maxBoardSize": 7,
   "maxHandSize": 10,
   "fatigue": true,
+  "deckOutLoses": true,
+  "counterDamage": true,
   "mulligan": true,
   "turnLimit": 60,
   "factions": {

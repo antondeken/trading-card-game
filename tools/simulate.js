@@ -4,8 +4,10 @@
 //   npm run sim -- --mode rr --games 60 -> every saved deck vs every other, 60 games per pairing
 //   npm run sim -- --mode h2h --decks aggro-a,control-cd --games 200
 //   npm run sim -- --json out.json      -> also write the raw summary to a file
+//   npm run sim -- --rule counterDamage=false --rule maxBoardSize=7
+//                                       -> override saved settings for this run only
 //
-// Options: --games N  --mode random|rr|h2h  --decks id,id,...  --seed N  --easy
+// Options: --games N  --mode random|rr|h2h  --decks id,id,...  --seed N  --easy  --rule key=value
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,7 +26,14 @@ const opt = (name, def) => {
 
 const cards = readJson('cards.json');
 const allDecks = readJson('decks.json');
-const rules = mergeRules(readJson('rules.json'));
+const overrides = {};
+args.forEach((a, i) => {
+  if (a !== '--rule') return;
+  const [k, v] = String(args[i + 1]).split('=');
+  overrides[k] = v === 'true' ? true : v === 'false' ? false : Number(v);
+});
+const rules = mergeRules({ ...readJson('rules.json'), ...overrides });
+if (Object.keys(overrides).length) console.log('Rule overrides: ' + JSON.stringify(overrides));
 const db = buildDb(cards);
 
 const mode = opt('mode', 'random');

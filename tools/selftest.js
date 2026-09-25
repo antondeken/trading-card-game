@@ -303,7 +303,7 @@ test('spells need a valid target; units fizzle without one', () => {
 });
 
 test('fatigue damage grows', () => {
-  const s = game({ deck0: ['starter', 'starter', 'starter', 'starter'] });
+  const s = game({ deck0: ['starter', 'starter', 'starter', 'starter'], rules: { deckOutLoses: false } });
   s.players[0].deck = [];
   s.active = 1;
   E.endTurn(s, db);
@@ -311,6 +311,35 @@ test('fatigue damage grows', () => {
   E.endTurn(s, db);
   E.endTurn(s, db);
   assert.equal(s.players[0].hp, 22);
+});
+
+test('deck-out loses when the rule is on', () => {
+  const s = game({ rules: { deckOutLoses: true } });
+  s.players[0].deck = [];
+  s.active = 1;
+  E.endTurn(s, db);
+  assert.equal(s.winner, 1);
+  assert.equal(s.players[0].hp, 25);
+});
+
+test('a card that would draw you out cannot be played', () => {
+  db.set('t_draw2', { id: 't_draw2', name: 'Draw2', faction: 'N', type: 'spell', cost: 0, abilities: [{ trigger: 'onPlay', effect: 'draw', amount: 2 }] });
+  const s = game({ rules: { deckOutLoses: true } });
+  E.devGiveCard(s, db, 0, 't_draw2');
+  const c = s.players[0].hand[s.players[0].hand.length - 1];
+  s.players[0].deck = s.players[0].deck.slice(0, 1);
+  assert.match(E.playProblem(s, db, 0, c), /empty deck/);
+  s.players[0].deck = filler.slice(0, 2).map((id, k) => ({ id, uid: 900 + k }));
+  assert.equal(E.playProblem(s, db, 0, c), null);
+});
+
+test('no counter damage when the rule is off', () => {
+  const s = game({ rules: { counterDamage: false } });
+  const a = put(s, 0, 't_vanilla33');
+  const b = put(s, 1, 't_vanilla33');
+  assert.equal(E.attack(s, db, a.uid, ref(b)), true);
+  assert.equal(a.health, 3);
+  assert.ok(!s.players[1].board.includes(b), 'defender died');
 });
 
 test('second player gets a Spark', () => {

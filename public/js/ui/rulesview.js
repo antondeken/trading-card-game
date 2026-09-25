@@ -25,6 +25,8 @@ const TOGGLES = [
   ['secondPlayerGetsSpark', 'Second player gets a Spark (0 cost: +1 Energy this turn)'],
   ['mulligan', 'Opening mulligan (replace any cards once)'],
   ['fatigue', 'Fatigue: drawing from an empty deck deals 1, then 2, then 3… damage'],
+  ['deckOutLoses', 'Deck-out loses: drawing from an empty deck loses the game (overrides Fatigue)'],
+  ['counterDamage', 'Counter damage: a unit that is attacked deals damage back to the attacker'],
 ];
 
 export function mount(el) {
@@ -56,13 +58,13 @@ function render() {
       <ol>
         <li>Your max Energy goes up by ${r.energyPerTurn} (up to ${r.maxEnergy}) and your Energy refills.</li>
         <li>Your Block wears off. Poison and Doom on your side tick.</li>
-        <li>Your units become ready, then you draw a card.${r.fatigue ? ' If your deck is empty you take fatigue damage instead (1, then 2, then 3…).' : ''}</li>
+        <li>Your units become ready, then you draw a card.${r.deckOutLoses ? ' If your deck is empty you lose the game.' : r.fatigue ? ' If your deck is empty you take fatigue damage instead (1, then 2, then 3…).' : ''}</li>
         <li>Now do things in any order: play cards by paying their Energy cost, and attack with your ready units.</li>
         <li>End your turn. Stuns on your units wear off.</li>
       </ol>
       <h3>Units and combat</h3>
       <p>Units stay on the board (max ${r.maxBoardSize} per side). A unit can't attack the turn it's played unless it has <b>Swift</b>. Each unit attacks once per turn, and it picks the target: an enemy unit or the enemy leader.
-      If the enemy has a unit with <b>Guard</b>, you must attack a Guard unit first. When two units fight, each deals damage equal to its Attack to the other at the same time.
+      If the enemy has a unit with <b>Guard</b>, you must attack a Guard unit first. ${r.counterDamage ? 'When two units fight, each deals damage equal to its Attack to the other at the same time.' : 'When a unit attacks another unit, it deals damage equal to its Attack and takes no damage back.'}
       <b>Damage stays</b> on units. A unit dies when its Health reaches 0.</p>
       <h3>Spells</h3>
       <p>Spells do their effect once and go to the discard pile. A spell that needs a target can only be played if there is a valid target.</p>
