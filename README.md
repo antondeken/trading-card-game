@@ -2,6 +2,8 @@
 
 A theme-neutral prototyping lab for a collectible card game. You can play it against the computer or a friend, design new cards without writing code, build decks, and run thousands of computer-vs-computer games to find cards that are too strong or too weak.
 
+Built with Claude Code: I designed the game, the rules and the balancing approach, and tested it; Claude Code wrote the code.
+
 ## Running it
 
 Double-click **`start.bat`**. You can also run this from this folder:
